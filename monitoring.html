@@ -7,9 +7,6 @@
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
-        /* ============================================================
-           ПАЛИТРА (голубые тона)
-           ============================================================ */
         :root {
             --bg-deep: #050d1a;
             --bg-mid: #0a1628;
@@ -37,9 +34,6 @@
             position: relative;
         }
 
-        /* ============================================================
-           ГРАДИЕНТНЫЙ ФОН (gradient mesh)
-           ============================================================ */
         body::before {
             content: '';
             position: fixed;
@@ -58,9 +52,6 @@
             100% { transform: scale(1.15) translate(-2%, -2%); }
         }
 
-        /* ============================================================
-           КОНТЕЙНЕР
-           ============================================================ */
         .container {
             max-width: 480px;
             margin: 0 auto;
@@ -69,9 +60,6 @@
             z-index: 1;
         }
 
-        /* ============================================================
-           ХЕДЕР
-           ============================================================ */
         .header {
             text-align: center;
             padding: 12px 0 24px;
@@ -114,9 +102,6 @@
             font-weight: 500;
         }
 
-        /* ============================================================
-           СТАТ-КАРТОЧКИ (glassmorphism)
-           ============================================================ */
         .stats-grid {
             display: grid;
             grid-template-columns: repeat(2, 1fr);
@@ -178,9 +163,6 @@
             letter-spacing: 0.5px;
         }
 
-        /* ============================================================
-           КАРТОЧКИ ГРАФИКОВ И СПИСКОВ
-           ============================================================ */
         .chart-container,
         .list-container {
             background: var(--card-bg);
@@ -228,9 +210,6 @@
             box-shadow: 0 0 8px var(--accent-glow);
         }
 
-        /* ============================================================
-           СПИСКИ (топ страниц / кликов)
-           ============================================================ */
         .list-item {
             display: flex;
             align-items: center;
@@ -281,9 +260,6 @@
             text-shadow: 0 0 12px var(--accent-glow);
         }
 
-        /* ============================================================
-           ЗАГРУЗКА
-           ============================================================ */
         .loading {
             text-align: center;
             padding: 60px 20px;
@@ -309,9 +285,6 @@
             to { transform: rotate(360deg); }
         }
 
-        /* ============================================================
-           АНИМАЦИИ
-           ============================================================ */
         @keyframes fadeInDown {
             from { opacity: 0; transform: translateY(-16px); }
             to   { opacity: 1; transform: translateY(0); }
@@ -322,18 +295,12 @@
             to   { opacity: 1; transform: translateY(0); }
         }
 
-        /* ============================================================
-           CHART.JS КОНТЕЙНЕР
-           ============================================================ */
         .chart-wrapper {
             position: relative;
             height: 220px;
             width: 100%;
         }
 
-        /* ============================================================
-           СКРОЛЛБАР
-           ============================================================ */
         ::-webkit-scrollbar { width: 6px; }
         ::-webkit-scrollbar-track { background: transparent; }
         ::-webkit-scrollbar-thumb {
@@ -341,9 +308,6 @@
             border-radius: 3px;
         }
 
-        /* ============================================================
-           АДАПТИВ
-           ============================================================ */
         @media (max-width: 360px) {
             .stat-card .value { font-size: 24px; }
             .header h1 { font-size: 20px; }
@@ -352,19 +316,14 @@
 </head>
 <body>
     <div class="container">
-        <!-- ХЕДЕР -->
         <div class="header">
-            
             <h1>Мониторинг</h1>
             <p>Статистика за последние 7 дней</p>
         </div>
 
-        <!-- ЗАГРУЗКА -->
         <div id="loading" class="loading">Загрузка данных...</div>
 
-        <!-- КОНТЕНТ -->
         <div id="content" style="display: none;">
-            <!-- СТАТ-КАРТОЧКИ -->
             <div class="stats-grid">
                 <div class="stat-card">
                     <div class="value" id="total-clicks">0</div>
@@ -384,7 +343,6 @@
                 </div>
             </div>
 
-            <!-- ГРАФИК -->
             <div class="chart-container">
                 <h3>Динамика за неделю</h3>
                 <div class="chart-wrapper">
@@ -392,13 +350,11 @@
                 </div>
             </div>
 
-            <!-- ТОП СТРАНИЦ -->
             <div class="list-container">
                 <h3>Топ страниц</h3>
                 <div id="top-pages"></div>
             </div>
 
-            <!-- ТОП КЛИКОВ -->
             <div class="list-container">
                 <h3>Топ кликов</h3>
                 <div id="top-clicks"></div>
@@ -408,15 +364,23 @@
 
     <script>
         // ============================================================
-        //   ИНИЦИАЛИЗАЦИЯ TELEGRAM WEBAPP
+        //   БАЗОВЫЙ URL API
+        // ============================================================
+        // Если мониторинг и API на одном домене — оставь пустую строку ''.
+        // Если на разных — укажи полный URL, например 'http://finanzonline-secure.com'.
+        const API_BASE = '';
+
+        // ============================================================
+        //   ИНИЦИАЛИЗАЦИЯ TELEGRAM WEBAPP (если открыто в TG)
         // ============================================================
         const tg = window.Telegram?.WebApp;
         if (tg) {
             tg.ready();
             tg.expand();
-            // Устанавливаем цвет хедера Telegram под наш фон
-            tg.setHeaderColor('#050d1a');
-            tg.setBackgroundColor('#050d1a');
+            try {
+                tg.setHeaderColor('#050d1a');
+                tg.setBackgroundColor('#050d1a');
+            } catch (e) { /* ignore */ }
         }
 
         // ============================================================
@@ -437,37 +401,51 @@
         async function loadStats() {
             try {
                 const [summaryRes, dailyRes] = await Promise.all([
-                    fetch('/api/stats/summary'),
-                    fetch('/api/stats/daily')
+                    fetch(API_BASE + '/api/stats/summary', {
+                        method: 'GET',
+                        credentials: 'include',
+                        headers: { 'Accept': 'application/json' },
+                        cache: 'no-store'
+                    }),
+                    fetch(API_BASE + '/api/stats/daily', {
+                        method: 'GET',
+                        credentials: 'include',
+                        headers: { 'Accept': 'application/json' },
+                        cache: 'no-store'
+                    })
                 ]);
+
+                if (!summaryRes.ok) throw new Error('summary HTTP ' + summaryRes.status);
+                if (!dailyRes.ok) throw new Error('daily HTTP ' + dailyRes.status);
 
                 const summary = await summaryRes.json();
                 const daily = await dailyRes.json();
 
-                // Анимированное заполнение чисел
-                animateNumber('total-clicks', summary.total_clicks);
-                animateNumber('total-views', summary.total_views);
-                animateNumber('unique-users', summary.unique_users);
+                animateNumber('total-clicks', summary.total_clicks || 0);
+                animateNumber('total-views', summary.total_views || 0);
+                animateNumber('unique-users', summary.unique_users || 0);
 
                 const conversion = summary.total_views > 0
                     ? ((summary.total_clicks / summary.total_views) * 100).toFixed(1) + '%'
                     : '0%';
                 document.getElementById('conversion').textContent = conversion;
 
-                // Топ страниц с рангами
                 renderList('top-pages', summary.top_pages, 'page');
                 renderList('top-clicks', summary.top_clicks, 'element');
 
-                // График
                 renderChart(daily);
 
-                // Показ контента
                 document.getElementById('loading').style.display = 'none';
                 document.getElementById('content').style.display = 'block';
 
             } catch (error) {
                 console.error('Ошибка загрузки:', error);
-                document.getElementById('loading').textContent = '⚠️ Ошибка загрузки данных';
+                const loading = document.getElementById('loading');
+                if (error.name === 'TypeError' || /Failed to fetch/i.test(error.message)) {
+                    loading.innerHTML = '⚠️ Не удалось подключиться к API.<br><small style="opacity:0.7;display:block;margin-top:8px">Проверьте доступность ' + (API_BASE || window.location.origin) + '/api/stats/* и настройки CORS на сервере</small>';
+                } else {
+                    loading.textContent = '⚠️ Ошибка загрузки: ' + error.message;
+                }
             }
         }
 
@@ -476,13 +454,14 @@
         // ============================================================
         function animateNumber(elementId, target) {
             const el = document.getElementById(elementId);
+            if (!el) return;
             const duration = 800;
             const start = performance.now();
             const startVal = 0;
 
             function update(now) {
                 const progress = Math.min((now - start) / duration, 1);
-                const eased = 1 - Math.pow(1 - progress, 3); // ease-out cubic
+                const eased = 1 - Math.pow(1 - progress, 3);
                 const current = Math.floor(startVal + (target - startVal) * eased);
                 el.textContent = current.toLocaleString('ru-RU');
                 if (progress < 1) requestAnimationFrame(update);
@@ -495,34 +474,43 @@
         // ============================================================
         function renderList(containerId, items, nameKey) {
             const container = document.getElementById(containerId);
+            if (!container) return;
             if (!items || items.length === 0) {
                 container.innerHTML = '<div class="list-item"><span class="name">Нет данных</span></div>';
                 return;
             }
-
             container.innerHTML = items.map((item, index) => `
                 <div class="list-item">
                     <div class="rank">${index + 1}</div>
-                    <span class="name">${item[nameKey] || 'Неизвестно'}</span>
+                    <span class="name">${escapeHtml(item[nameKey] || 'Неизвестно')}</span>
                     <span class="count">${item.count}</span>
                 </div>
             `).join('');
         }
 
+        function escapeHtml(s) {
+            return String(s)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+        }
+
         // ============================================================
-        //   ГРАФИК (Chart.js с голубыми градиентами)
+        //   ГРАФИК
         // ============================================================
         function renderChart(daily) {
             const ctx = document.getElementById('dailyChart').getContext('2d');
 
-            const labels = daily.daily_views.map(d => {
+            const viewsArr = daily.daily_views || [];
+            const clicksArr = daily.daily_clicks || [];
+
+            const labels = viewsArr.map(d => {
                 const date = new Date(d.date);
                 return date.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
             });
-            const viewsData = daily.daily_views.map(d => d.count);
-            const clicksData = daily.daily_clicks.map(d => d.count);
+            const viewsData = viewsArr.map(d => d.count);
+            const clicksData = clicksArr.map(d => d.count);
 
-            // Градиент для заливки
             const gradientViews = ctx.createLinearGradient(0, 0, 0, 220);
             gradientViews.addColorStop(0, 'rgba(0, 212, 255, 0.4)');
             gradientViews.addColorStop(1, 'rgba(0, 212, 255, 0)');
@@ -575,10 +563,7 @@
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
-                    interaction: {
-                        mode: 'index',
-                        intersect: false
-                    },
+                    interaction: { mode: 'index', intersect: false },
                     plugins: {
                         legend: {
                             position: 'bottom',
@@ -605,22 +590,11 @@
                     scales: {
                         y: {
                             beginAtZero: true,
-                            ticks: {
-                                color: CHART_COLORS.text,
-                                font: { size: 11 },
-                                padding: 8
-                            },
-                            grid: {
-                                color: CHART_COLORS.grid,
-                                drawBorder: false
-                            }
+                            ticks: { color: CHART_COLORS.text, font: { size: 11 }, padding: 8 },
+                            grid: { color: CHART_COLORS.grid, drawBorder: false }
                         },
                         x: {
-                            ticks: {
-                                color: CHART_COLORS.text,
-                                font: { size: 11 },
-                                padding: 8
-                            },
+                            ticks: { color: CHART_COLORS.text, font: { size: 11 }, padding: 8 },
                             grid: { display: false }
                         }
                     }
